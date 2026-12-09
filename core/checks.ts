@@ -26,9 +26,13 @@ export function checkFreshness(obs: Observation[], p: Policy, now: Date): Check 
   const prices = obs.filter((o) => o.kind === "price");
   if (!prices.length)
     return mk({ id: "freshness.price", category: "freshness", status: "UNKNOWN", rule: "At least one price observation required", explanation: "No price observations.", observations: [] }, now);
-  const youngest = Math.min(...prices.map((o) => ageSec(o, now)));
+  // Prices with no source timestamp (retrieval time only) cannot prove how fresh they are.
+  const dated = prices.filter((o) => (o.raw as any)?.timestampSource !== "retrieval_time_only");
+  if (!dated.length)
+    return mk({ id: "freshness.price", category: "freshness", status: "UNKNOWN", rule: "A price with a source-provided timestamp is required", explanation: "No price source provided a timestamp, so its age cannot be established.", observations: prices.map((o) => o.provider) }, now);
+  const youngest = Math.min(...dated.map((o) => ageSec(o, now)));
   const status = youngest > p.thresholds.blockPriceAgeSec ? "FAIL" : youngest > p.thresholds.maxPriceAgeSec ? "WARNING" : "PASS";
-  return mk({ id: "freshness.price", category: "freshness", status, rule: `Warn > ${p.thresholds.maxPriceAgeSec}s, fail > ${p.thresholds.blockPriceAgeSec}s`, explanation: `Freshest price is ${Math.round(youngest)}s old.`, observations: prices.map((o) => o.provider) }, now);
+  return mk({ id: "freshness.price", category: "freshness", status, rule: `Warn > ${p.thresholds.maxPriceAgeSec}s, fail > ${p.thresholds.blockPriceAgeSec}s`, explanation: `Freshest timestamped price is ${Math.round(youngest)}s old.`, observations: dated.map((o) => o.provider) }, now);
 }
 
 export function checkPrice(obs: Observation[], p: Policy, now: Date): Check {
@@ -51,4 +55,4 @@ export function checkLiquidity(obs: Observation[], now: Date): Check {
     return mk({ id: "liquidity.evidence", category: "liquidity", status: "UNKNOWN", rule: "Liquidity observation required", explanation: "Liquidity data unavailable. This is NOT treated as zero liquidity.", observations: [] }, now);
   const v = Number(l.value);
   return mk({ id: "liquidity.evidence", category: "liquidity", status: v > 0 ? "PASS" : "FAIL", rule: "Reported pool liquidity must be > 0", explanation: v > 0 ? "Pool liquidity reported. This does not guarantee any size can be executed." : "Source reports zero liquidity.", observations: [l.provider] }, now);
-               }
+}
