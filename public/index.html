@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAPIO — Evidence Before Execution</title>
+<style>
+:root{--bg:#080808;--bg2:#111;--card:#171717;--gold:#D4AF37;--gold2:#B89642;--gold3:#F0D58A;--tx:#fff;--tx2:#A3A3A3;--ok:#22C55E;--warn:#EAB308;--err:#EF4444;--line:#2a2a2a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;padding:8px 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.word{font-weight:700;letter-spacing:.28em;color:var(--gold);font-size:22px}.tag{color:var(--tx2);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:12px;color:var(--tx2);text-transform:uppercase;letter-spacing:.08em;margin:10px 0 4px}
+select,textarea,input{width:100%;background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:16px;font-family:inherit}
+button{background:var(--gold);color:#080808;border:0;border-radius:8px;padding:12px 16px;font-weight:600;font-size:15px;cursor:pointer;margin-top:12px}
+button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gold2);margin-right:8px}button:disabled{opacity:.5}
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;letter-spacing:.06em;font-size:14px;border:1px solid}
+.PASS{color:var(--ok);border-color:var(--ok)}.CAUTION{color:var(--warn);border-color:var(--warn)}.BLOCK{color:var(--err);border-color:var(--err)}.INSUFFICIENT_EVIDENCE{color:var(--gold3);border-color:var(--gold2)}
+.row{padding:10px 0;border-top:1px solid var(--line);font-size:14px}.row:first-child{border-top:0}
+.st{font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;margin-right:6px}
+.s-PASS{background:#14341f;color:var(--ok)}.s-WARNING{background:#3a3210;color:var(--warn)}.s-FAIL{background:#3d1717;color:var(--err)}.s-UNKNOWN{background:#2b2616;color:var(--gold3)}
+.muted{color:var(--tx2);font-size:13px}h2{font-size:15px;color:var(--gold);margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;white-space:pre-wrap}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:260px;overflow:auto}
+.err{color:var(--err)}.hide{display:none}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M31 10.5A14 14 0 1 0 31 29.5" fill="none" stroke="#D4AF37" stroke-width="4" stroke-linecap="square"/><rect x="19" y="18" width="5" height="4" fill="#B89642"/></svg>
+<div><div class="word">CAPIO</div><div class="tag">Evidence Before Execution.</div></div>
+</header>
+
+<div class="card">
+<h2>Verify a tokenized asset</h2>
+<label for="asset">Asset</label><select id="asset"></select>
+<label for="op">Operation</label>
+<select id="op">
+<option value="wallet_display">Wallet display</option>
+<option value="collateral_valuation">Collateral valuation</option>
+</select>
+<button id="go">Verify</button>
+<div id="status" class="muted" style="margin-top:10px"></div>
+</div>
+
+<div id="result" class="hide">
+<div class="card"><h2>Decision</h2><span id="badge" class="badge"></span>
+<p id="expl" class="muted"></p></div>
+<div class="card"><h2>Checks</h2><div id="checks"></div></div>
+<div class="card"><h2>Data sources</h2><div id="avail"></div><div id="perrs"></div></div>
+<div class="card"><h2>Receipt</h2>
+<div class="muted">Receipt ID</div><code id="rid"></code>
+<div class="muted" style="margin-top:8px">SHA-256 hash</div><code id="rhash"></code>
+<div style="margin-top:6px"><button class="ghost" id="copy">Copy ID</button><button class="ghost" id="dl">Download JSON</button><button class="ghost" id="chk">Check hash here</button></div>
+<div id="chkout" class="muted" style="margin-top:10px"></div>
+<p class="muted">The hash shows the receipt was not changed after it was created. It does not prove the data is true.</p>
+<details><summary class="muted">Show receipt JSON</summary><pre id="json"></pre></details></div>
+</div>
+
+<div class="card"><h2>Verify a receipt you were given</h2>
+<label for="pr">Receipt JSON</label><textarea id="pr" rows="4"></textarea>
+<label for="ph">Hash</label><input id="ph">
+<button id="pv">Check</button><div id="pout" class="muted" style="margin-top:10px"></div></div>
+
+<p class="muted">CAPIO checks defined claims against available evidence. It is not investment advice, an oracle, or proof that an asset is backed or redeemable.</p>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+function canon(v){if(v===null)return"null";const t=typeof v;if(t==="number"){if(!isFinite(v))throw new Error("bad number");return JSON.stringify(v)}
+if(t==="string"||t==="boolean")return JSON.stringify(v);if(Array.isArray(v))return"["+v.map(canon).join(",")+"]";
+if(t==="object"){const ks=Object.keys(v).filter(k=>v[k]!==undefined).sort();return"{"+ks.map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}"}throw new Error("bad type")}
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function hashOk(receipt,hash){return(await sha(canon(receipt)))===hash.trim().toLowerCase()}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+let current=null;
+
+async function init(){
+  try{const r=await fetch("/api/verify?list=1");const j=await r.json();
+    j.assets.forEach(a=>{const o=el("option","",a.symbol+" — "+a.name);o.value=a.symbol;$("asset").appendChild(o)});
+  }catch(e){$("status").textContent="Could not load the asset list."}
+}
+$("go").onclick=async()=>{
+  $("go").disabled=true;$("status").textContent="Collecting evidence from live sources…";$("result").classList.add("hide");
+  try{
+    const r=await fetch("/api/verify?symbol="+encodeURIComponent($("asset").value)+"&operation="+encodeURIComponent($("op").value));
+    const j=await r.json();
+    if(!r.ok){$("status").textContent="";const s=el("span","err","Error: "+(j.error?j.error.message:"request failed")+(j.error?" (ref "+j.error.requestId+")":""));$("status").replaceChildren(s);return}
+    current=j;render(j);$("status").textContent=j.cached?"Showing a result from the last 30 seconds.":"";
+  }catch(e){$("status").textContent="Network problem. Please try again."}finally{$("go").disabled=false}
+};
+function render(j){
+  const r=j.receipt;$("result").classList.remove("hide");
+  const b=$("badge");b.textContent=r.decision.replace("_"," ");b.className="badge "+r.decision;
+  $("expl").textContent=r.explanation;
+  const c=$("checks");c.replaceChildren();
+  r.checks.forEach(k=>{const row=el("div","row");row.appendChild(el("span","st s-"+k.status,k.status));row.appendChild(el("strong","",k.id));
+    row.appendChild(el("div","muted",k.explanation));c.appendChild(row)});
+  const a=$("avail");a.replaceChildren();
+  Object.entries(r.dataAvailability).forEach(([p,s])=>{const row=el("div","row");row.appendChild(el("strong","",p+": "));row.appendChild(el("span","",s));a.appendChild(row)});
+  const pe=$("perrs");pe.replaceChildren();
+  r.providerErrors.forEach(e=>pe.appendChild(el("div","muted err",e.provider+" · "+e.request+" · "+e.error)));
+  $("rid").textContent=r.receiptId;$("rhash").textContent=j.hash;$("json").textContent=JSON.stringify(r,null,2);$("chkout").textContent="";
+}
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(current.receipt.receiptId);$("chkout").textContent="Receipt ID copied."}catch(e){$("chkout").textContent="Copy failed. Select the ID and copy it by hand."}};
+$("dl").onclick=()=>{const blob=new Blob([JSON.stringify(current,null,2)],{type:"application/json"});const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download="capio-receipt-"+current.receipt.receiptId+".json";a.click();URL.revokeObjectURL(u)};
+$("chk").onclick=async()=>{const ok=await hashOk(current.receipt,current.hash);$("chkout").textContent=ok?"Hash matches: this receipt is unchanged since it was created.":"Hash does NOT match: this receipt was altered."};
+$("pv").onclick=async()=>{try{const rc=JSON.parse($("pr").value);const ok=await hashOk(rc,$("ph").value);$("pout").textContent=ok?"Hash matches: unchanged since creation.":"Hash does NOT match: altered or wrong hash."}catch(e){$("pout").textContent="That receipt is not valid JSON."}};
+init();
+</script>
+</body></html>
