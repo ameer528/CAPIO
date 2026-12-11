@@ -23,6 +23,7 @@ button.ghost{background:transparent;color:var(--gold);border:1px solid var(--gol
 .muted{color:var(--tx2);font-size:13px}h2{font-size:15px;color:var(--gold);margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase}
 code,pre{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;white-space:pre-wrap}
 pre{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:260px;overflow:auto}
+.f-critical{border-left:3px solid var(--err);padding-left:10px}.f-attention{border-left:3px solid var(--warn);padding-left:10px}.f-info{border-left:3px solid var(--gold2);padding-left:10px}.lbl{font-size:11px;color:var(--gold);text-transform:uppercase;letter-spacing:.08em;margin-top:8px}
 .err{color:var(--err)}.hide{display:none}
 </style>
 </head>
@@ -47,6 +48,7 @@ pre{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding
 <div id="result" class="hide">
 <div class="card"><h2>Decision</h2><span id="badge" class="badge"></span>
 <p id="expl" class="muted"></p></div>
+<div class="card"><h2>What CAPIO found</h2><p id="invsum" class="muted"></p><div id="inv"></div><p class="muted">Explanation only. It cannot change the decision or the receipt.</p></div>
 <div class="card"><h2>Checks</h2><div id="checks"></div></div>
 <div class="card"><h2>Data sources</h2><div id="avail"></div><div id="perrs"></div></div>
 <div class="card"><h2>Receipt</h2>
@@ -93,6 +95,9 @@ function render(j){
   const r=j.receipt;$("result").classList.remove("hide");
   const b=$("badge");b.textContent=r.decision.replace("_"," ");b.className="badge "+r.decision;
   $("expl").textContent=r.explanation;
+  const inv=j.investigation||{findings:[],summary:""};$("invsum").textContent=inv.summary;const iv=$("inv");iv.replaceChildren();
+  inv.findings.forEach(f=>{const row=el("div","row f-"+f.level);row.appendChild(el("strong","",f.title));
+    [["What we know",f.known],["What is uncertain",f.uncertain],["Evidence that would help",f.needed]].forEach(([t,list])=>{row.appendChild(el("div","lbl",t));list.forEach(x=>row.appendChild(el("div","muted","• "+x)))});iv.appendChild(row)});
   const c=$("checks");c.replaceChildren();
   r.checks.forEach(k=>{const row=el("div","row");row.appendChild(el("span","st s-"+k.status,k.status));row.appendChild(el("strong","",k.id));
     row.appendChild(el("div","muted",k.explanation));c.appendChild(row)});
